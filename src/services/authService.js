@@ -1,28 +1,50 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET ;
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
+const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
 
-const generateAccessToken = (user) => {
+const ACCESS_TOKEN_EXPIRES_IN = process.env.JWT_ACCESS_EXPIRES_IN || process.env.JWT_EXPIRES_IN || '15m';
+const REFRESH_TOKEN_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
+
+const buildPayload = (user) => {
   if (!user) {
     throw new Error('Пользователь не найден для генерации токена');
   }
 
-  const payload = {
+  return {
     userId: user.uuid || user.id,
     email: user.email,
     role: user.role || 'user',
   };
+};
 
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+const generateTokens = (user) => {
+  const payload = buildPayload(user);
+
+  const accessToken = jwt.sign(payload, ACCESS_TOKEN_SECRET, {
+    expiresIn: ACCESS_TOKEN_EXPIRES_IN,
+  });
+
+  const refreshToken = jwt.sign(
+    { userId: payload.userId },
+    REFRESH_TOKEN_SECRET,
+    { expiresIn: REFRESH_TOKEN_EXPIRES_IN }
+  );
+
+  return { accessToken, refreshToken };
 };
 
 const verifyAccessToken = (token) => {
-  return jwt.verify(token, JWT_SECRET);
+  return jwt.verify(token, ACCESS_TOKEN_SECRET);
+};
+
+const verifyRefreshToken = (token) => {
+  return jwt.verify(token, REFRESH_TOKEN_SECRET);
 };
 
 module.exports = {
-  generateAccessToken,
+  generateTokens,
   verifyAccessToken,
+  verifyRefreshToken,
 };
 

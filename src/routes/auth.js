@@ -1,6 +1,6 @@
 const express = require('express');
 const { body } = require('express-validator');
-const { register, login, me } = require('../controllers/authController');
+const { register, login, me, refresh } = require('../controllers/authController');
 const authMiddleware = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -25,6 +25,11 @@ router.post(
   '/login',
   [emailValidator, passwordValidator],
   login
+);
+
+router.post(
+  '/refresh',
+  refresh
 );
 
 router.get('/me', authMiddleware, me);

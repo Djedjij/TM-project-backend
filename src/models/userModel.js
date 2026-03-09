@@ -23,10 +23,10 @@ const createUser = async (userData) => {
 
 const toSafeUser = (user) => {
   if (!user) return null;
-  // Не возвращаем hash пароля наружу
+  // Не возвращаем hash пароля и внутренний id; uuid отдаём как id
   // eslint-disable-next-line no-unused-vars
-  const { password_hash, id, ...rest } = user;
-  return rest;
+  const { password_hash, id, uuid, ...rest } = user;
+  return { id: uuid, ...rest };
 };
 
 module.exports = {

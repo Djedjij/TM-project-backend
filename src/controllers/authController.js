@@ -6,7 +6,26 @@ const {
   createUser,
   toSafeUser,
 } = require('../models/userModel');
-const { generateAccessToken } = require('../services/authService');
+const {
+  generateTokens,
+  verifyRefreshToken,
+} = require('../services/authService');
+
+const getRefreshTokenCookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'strict' : 'lax',
+    path: '/auth/refresh',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
+
+const setRefreshTokenCookie = (res, token) => {
+  res.cookie('refreshToken', token, getRefreshTokenCookieOptions());
+};
 
 const register = async (req, res, next) => {
   try {
@@ -34,13 +53,15 @@ const register = async (req, res, next) => {
 
     const created = await createUser({ email, password_hash, name });
     const safeUser = toSafeUser(created);
-    const token = generateAccessToken(created);
+    const { accessToken, refreshToken } = generateTokens(created);
+
+    setRefreshTokenCookie(res, refreshToken);
 
     res.status(201).json({
       success: true,
       data: {
         user: safeUser,
-        token,
+        accessToken,
       },
       message: 'Пользователь успешно зарегистрирован',
     });
@@ -78,14 +99,16 @@ const login = async (req, res, next) => {
       });
     }
 
-    const token = generateAccessToken(user);
+    const { accessToken, refreshToken } = generateTokens(user);
     const safeUser = toSafeUser(user);
+
+    setRefreshTokenCookie(res, refreshToken);
 
     res.json({
       success: true,
       data: {
         user: safeUser,
-        token,
+        accessToken,
       },
       message: 'Успешная аутентификация',
     });
@@ -121,9 +144,57 @@ const me = async (req, res, next) => {
   }
 };
 
+const refresh = async (req, res, next) => {
+  try {
+    const refreshToken = req.cookies && req.cookies.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(400).json({
+        success: false,
+        error: 'Отсутствует refresh токен в cookie',
+      });
+    }
+
+    let payload;
+    try {
+      payload = verifyRefreshToken(refreshToken);
+    } catch (err) {
+      return res.status(401).json({
+        success: false,
+        error: 'Неверный или просроченный refresh токен',
+      });
+    }
+
+    const user = await getUserByUuid(payload.userId);
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: 'Пользователь не найден',
+      });
+    }
+
+    const tokens = generateTokens(user);
+    const safeUser = toSafeUser(user);
+
+    setRefreshTokenCookie(res, tokens.refreshToken);
+
+    res.json({
+      success: true,
+      data: {
+        user: safeUser,
+        accessToken: tokens.accessToken,
+      },
+      message: 'Токены успешно обновлены',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
   me,
+  refresh,
 };
 
