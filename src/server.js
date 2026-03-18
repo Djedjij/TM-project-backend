@@ -6,6 +6,7 @@ require('dotenv').config();
 const todoRoutes = require('./routes/todos');
 const boardRoutes = require('./routes/boards');
 const authRoutes = require('./routes/auth');
+const columnRoutes = require('./routes/columns');
 const errorHandler = require('./middleware/errorHandler');
 const authMiddleware = require('./middleware/authMiddleware');
 const { close, syncSchema } = require('./config/database');
@@ -42,6 +43,7 @@ app.use('/auth', authRoutes);
 // Защищённые маршруты
 app.use('/todos', authMiddleware, todoRoutes);
 app.use('/boards', authMiddleware, boardRoutes);
+app.use('/columns', authMiddleware, columnRoutes);
 
 app.get('/', (req, res) => {
   res.json({
@@ -51,6 +53,7 @@ app.get('/', (req, res) => {
       auth: '/auth',
       todos: '/todos',
       boards: '/boards',
+      columns: '/columns',
     },
   });
 });

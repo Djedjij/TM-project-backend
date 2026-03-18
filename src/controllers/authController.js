@@ -191,10 +191,16 @@ const refresh = async (req, res, next) => {
   }
 };
 
-module.exports = {
-  register,
-  login,
-  me,
-  refresh,
+const logout = async (req, res, next) => {
+  try {
+    res.clearCookie('refreshToken');
+    res.json({
+      success: true,
+      message: 'Успешно выполнен выход из системы',
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
+module.exports = { register, login, me, refresh, logout };
